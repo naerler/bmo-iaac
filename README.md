@@ -56,7 +56,7 @@ Each deployment generates a unique tracking ID (`BMO-XXXX`) and provisions seven
 ---
 
 ## Usage
-<img width="1216" height="646" alt="image" src="https://github.com/user-attachments/assets/dcec7c9b-a151-45bf-9c44-b3f72cf4dd7f" />
+<img width="921" height="346" alt="image" src="https://github.com/user-attachments/assets/dcec7c9b-a151-45bf-9c44-b3f72cf4dd7f" />
 
 
 ### 1. Interactive Menu Mode
