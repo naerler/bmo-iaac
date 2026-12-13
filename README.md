@@ -1,106 +1,84 @@
-# BMO IaaC — Automated AWS Cloud Infrastructure & Security Provisioner
+# BMO IaC — AWS Cloud Security Provisioner
 
-**By:** Nour Sabri BinBreak  
-**Course:** Cloud Security  
-**Instructor:** Prof. Abdullah Barfa'ah  
-**Repository:** [https://github.com/naerler/bmo-iaac](https://github.com/naerler/bmo-iaac)  
-**Target Environment:** Ubuntu Linux / Bash + AWS CLI v2  
+A modular, idempotent **Infrastructure as Code (IaC)** Bash framework built on **AWS CLI** to provision, audit, and tear down a segmented, security-hardened AWS cloud architecture.
+
+- **Author:** Nour Sabri
+- **Platform:** Amazon Web Services (AWS)
+- **Environment:** Linux / Kali Linux (`bash` 4+, `aws-cli` v2)
 
 ---
 
-## 1. Overview
+## Architecture & Security Controls
 
-**BMO IaaC** (`cloud-deployment.sh`) is an idempotent, state-aware Infrastructure-as-Code (IaC) Bash CLI tool built on top of the **AWS CLI**. It automates the end-to-end provisioning, security auditing, and reverse-dependency teardown of an isolated multi-tier AWS network architecture without relying on hardcoded credentials or static resource identifiers.
+Each deployment generates a unique tracking ID (`BMO-XXXX`) and provisions seven interconnected resources in dependency order:
 
-### Provisioned Architecture & Security Controls
-
-| # | AWS Resource | Configuration & CIDR / Spec | Applied Security Control |
+| Step | AWS Resource | Configuration & CIDR / Specs | Security & Resilience Control |
 | :--- | :--- | :--- | :--- |
-| **1** | **VPC** | `10.0.0.0/16` (DNS Hostnames enabled) | Isolated virtual network boundary tagged with `Owner` & `DeployID` |
-| **2** | **Public Subnet** | `10.0.1.0/24` (AZ 1, Auto-assign Public IP) | Hosts internet-facing compute instances |
-| **3** | **Private Subnet** | `10.0.2.0/24` (AZ 2, Multi-AZ redundancy) | Fully isolated; no route to Internet Gateway |
-| **4** | **Internet Gateway** | Attached to custom VPC | Controlled external ingress/egress point |
-| **5** | **Route Table** | `0.0.0.0/0` $\rightarrow$ `IGW` | Associated **only** with the Public Subnet |
-| **6** | **Security Group** | Stateful VPC firewall | Least-privilege ingress: **TCP 22 (SSH)** & **TCP 80 (HTTP)** only |
-| **7** | **EC2 Instance** | `t3.micro` (Amazon Linux 2023) | Latest patched AMI resolved dynamically via AWS SSM Parameter Store |
-| **8** | **S3 Bucket** | Globally unique (`bmo-iaac-<id>-<epoch>`) | **Block All Public Access** enforced + **SSE-AES256** encryption |
+| **1** | **VPC** | `10.0.0.0/16` (DNS hostnames enabled) | Network isolation from default VPCs |
+| **2** | **Subnets** | Public (`10.0.1.0/24`) & Private (`10.0.2.0/24`) | Multi-AZ placement (`AZ1` / `AZ2`); Private subnet has no auto-assigned public IP |
+| **3** | **Internet Gateway** | Attached to custom VPC | Controlled external ingress/egress gateway |
+| **4** | **Route Table** | `0.0.0.0/0` -> IGW | Associated exclusively with the Public Subnet; Private Subnet remains isolated |
+| **5** | **Security Group** | Stateful firewall attached to VPC | Restricted port exposure: TCP `22` (SSH) & TCP `80` (HTTP) |
+| **6** | **EC2 Instance** | `t3.micro` (Amazon Linux 2023) | Dynamically queries AWS SSM Parameter Store for the latest patched AMI |
+| **7** | **S3 Bucket** | `bmo-iaas-<id>-<timestamp>` | All 4 Public Access Block flags enabled + AES-256 server-side encryption |
 
 ---
 
-## 2. Core Engineering & Security Logic
+## Key Engineering Features
 
-1. **Zero-Hardcoded Credentials (Pre-Flight Auth Check):**
-   Before rendering the UI or executing API calls, the script verifies active IAM session credentials via `aws sts get-caller-identity`. It adapts automatically to the evaluator's configured AWS profile and region (`${AWS_REGION:-us-east-1}`).
-2. **Idempotency & Crash Recovery (Checkpointing):**
-   During provisioning, every completed step writes its resource ID and configuration state to an ephemeral checkpoint file (`~/.bmo_iaas_checkpoint.env`). If network connectivity drops mid-deployment, re-running the script detects the interrupted session and resumes from the exact last completed step without duplicating existing AWS resources.
-3. **Multi-Stack State Management:**
-   Completed deployments are assigned a unique identifier (`BMO-XXXX`) and persisted as pipe-delimited records in `~/.bmo_iaas_state.db`. This allows multiple independent stacks to coexist, be audited individually, and be cleanly destroyed without manual ID lookups.
-4. **Reverse-Dependency Cleanup (`Destroy`):**
-   AWS enforces strict dependency constraints during deletion. The teardown engine empties and deletes the S3 bucket first, terminates the EC2 instance and blocks (`aws ec2 wait instance-terminated`) until its Elastic Network Interface (ENI) detaches, then sequentially removes the Security Group, Subnets, Route Table, Internet Gateway, and VPC.
+- **Fault-Tolerant Checkpoints (Resumable Deployment):** Saves resource IDs incrementally to `~/.bmo_iaas_checkpoint.env`. If connectivity drops mid-deployment, re-running the script resumes from the last completed step without duplicating existing resources.
+- **No Hardcoded Identifiers:** Dynamically resolves Availability Zones, latest Amazon Linux 2023 AMIs via SSM, and the active AWS region (`AWS_REGION` -> `AWS_DEFAULT_REGION` -> `aws configure` -> fallback `us-east-1`).
+- **Live Security & Compliance Auditing:** Queries live AWS APIs using JMESPath (`--query`) to generate formatted audit tables verifying route tables, ingress rules, instance states, S3 public access blocks, and encryption settings.
+- **Reverse-Dependency Teardown:** Deletes resources in reverse creation order (`S3` -> `EC2` -> `SG` -> `Subnets` -> `Route Table` -> `IGW` -> `VPC`), waiting (`aws ec2 wait instance-terminated`) for ENI release to avoid `DependencyViolation` errors.
 
 ---
 
-## 3. Prerequisites & Quick Setup (Ubuntu)
+## Prerequisites & Setup
 
-The script uses standard GNU utilities pre-installed on Ubuntu (`bash` $\ge$ 4.0, `awk`, `grep`, `sed`) alongside **AWS CLI v2**.
+1. **Install AWS CLI:**
+   ```bash
+   sudo apt update && sudo apt install -y awscli
+   ```
 
-### Clone Repository & Configure AWS CLI on Ubuntu
-```bash
-# 1. Clone the repository
-git clone [https://github.com/naerler/bmo-iaac.git](https://github.com/naerler/bmo-iaac.git)
-cd bmo-iaac
+2. **Authenticate AWS Session:**
+   ```bash
+   aws configure
+   # Verify active credentials
+   aws sts get-caller-identity
+   ```
 
-# 2. Install AWS CLI v2 (if not already installed)
-sudo apt update && sudo apt install -y curl unzip
-curl "[https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip](https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip)" -o "awscliv2.zip"
-unzip -q awscliv2.zip
-sudo ./aws/install
-rm -rf aws awscliv2.zip
-
-# 3. Configure IAM credentials
-aws configure
-```
-
-*(Optional)* Override the default region (`us-east-1`) at runtime:
-```bash
-export AWS_REGION="us-east-1"
-```
+3. **Grant Execution Permission:**
+   ```bash
+   chmod +x bmo-iaac.sh
+   ```
 
 ---
 
-## 4. Usage Guide
+## Usage
 
-Grant execution permissions once:
+### 1. Interactive Menu Mode
+Launch the terminal UI to manage deployments interactively:
 ```bash
-chmod +x cloud-deployment.sh
+./bmo-iaac.sh
 ```
+- `01` — **Deploy Infrastructure:** Provision a new stack or resume an interrupted deployment.
+- `02` — **List Deployments:** View active Deployment IDs and core resource mappings.
+- `03` — **Audit by ID:** Run a live security and configuration audit report for a specific `BMO-XXXX` ID.
+- `04` — **Destroy by ID:** Execute clean reverse-order deletion of all resources under a `BMO-XXXX` ID.
+- `00` — **Exit**
 
-### Mode A: Interactive Menu
-Launch the tool without arguments to use the interactive CLI menu:
+### 2. Direct CLI Mode (Automation)
+Run operations directly via flags without interactive prompts:
 ```bash
-./cloud-deployment.sh
-```
-* **`01` Deploy Infrastructure:** Provisions a new stack (or resumes an interrupted deployment).
-* **`02` List Deployments:** Displays a formatted table of all active `BMO-XXXX` stacks from the state database.
-* **`03` Audit by ID:** Queries live AWS APIs to inspect network routing, Security Group ingress rules, EC2 state, and S3 encryption/public-access posture.
-* **`04` Destroy by ID:** Prompts for confirmation and executes reverse-order deletion of all resources tied to the specified ID.
-* **`00` Exit:** Exits the CLI cleanly.
-
-### Mode B: Direct CLI Flags (Non-Interactive)
-For automated evaluation or scripting, pass flags directly:
-```bash
-./cloud-deployment.sh --deploy              # Provision full infrastructure
-./cloud-deployment.sh --list                # List active Deployment IDs
-./cloud-deployment.sh --audit BMO-4812      # Run security & resource audit report
-./cloud-deployment.sh --destroy BMO-4812    # Tear down stack and update state
+./bmo-iaac.sh --deploy              # Provision stack
+./bmo-iaac.sh --list                # List tracked deployments
+./bmo-iaac.sh --audit BMO-4812      # Generate live audit report
+./bmo-iaac.sh --destroy BMO-4812    # Tear down full stack
 ```
 
 ---
 
-## 5. File & State Architecture
+## State & Tracking Files
 
-| Path | Purpose | Persistence |
-| :--- | :--- | :--- |
-| `./cloud-deployment.sh` | Main executable IaC provisioner and auditor | Delivered source file |
-| `~/.bmo_iaas_state.db` | Stores active deployment records (`ID\|VPC\|Subnets\|IGW\|RTB\|SG\|EC2\|S3`) | Auto-created on host; updated on deploy/destroy |
-| `~/.bmo_iaas_checkpoint.env` | Tracks step-by-step progress during active provisioning | Auto-deleted upon successful completion |
+- `~/.bmo_iaas_state.db` — Persistent pipe-delimited registry storing completed deployments (`ID|VPC|PUB_SUBNET|PRIV_SUBNET|IGW|RTB|SG|EC2|BUCKET`).
+- `~/.bmo_iaas_checkpoint.env` — Temporary recovery state file automatically removed once deployment completes.
