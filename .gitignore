@@ -1,1 +1,19 @@
+# BMO IaaC State, Checkpoint & Temp Files
+*.db
+*.env
+*.tmp
 
+# Archives & Submission Packages
+*.zip
+*.tar.gz
+
+# AWS Credentials & Private Keys (Safety Net)
+*.pem
+*.key
+credentials
+
+# OS & Editor Artifacts
+.DS_Store
+Thumbs.db
+*~
+*.swp
