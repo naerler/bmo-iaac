@@ -2,7 +2,7 @@
 
 A modular, idempotent **Infrastructure as Code (IaC)** Bash framework built on **AWS CLI** to provision, audit, and tear down a segmented, security-hardened AWS cloud architecture.
 
-- **Author:** Nour Sabri
+- **By:** Nour Sabri BinBreak
 - **Platform:** Amazon Web Services (AWS)
 - **Environment:** Linux / Kali Linux (`bash` 4+, `aws-cli` v2)
 
