@@ -60,7 +60,7 @@ Each deployment generates a unique tracking ID (`BMO-XXXX`) and provisions seven
 ### 1. Interactive Menu Mode
 Launch the terminal UI to manage deployments interactively:
 ```bash
-./bmo-iaac.sh
+./cloud-deployment.sh
 ```
 - `01` — **Deploy Infrastructure:** Provision a new stack or resume an interrupted deployment.
 - `02` — **List Deployments:** View active Deployment IDs and core resource mappings.
@@ -71,15 +71,15 @@ Launch the terminal UI to manage deployments interactively:
 ### 2. Direct CLI Mode (Automation)
 Run operations directly via flags without interactive prompts:
 ```bash
-./bmo-iaac.sh --deploy              # Provision stack
-./bmo-iaac.sh --list                # List tracked deployments
-./bmo-iaac.sh --audit BMO-4812      # Generate live audit report
-./bmo-iaac.sh --destroy BMO-4812    # Tear down full stack
+./cloud-deployment.sh --deploy              # Provision stack
+./cloud-deployment.sh --list                # List tracked deployments
+./cloud-deployment.sh --audit BMO-4812      # Generate live audit report
+./cloud-deployment.sh --destroy BMO-4812    # Tear down full stack
 ```
 
 ---
 
 ## State & Tracking Files
 
-- `~/.bmo_iaas_state.db` — Persistent pipe-delimited registry storing completed deployments (`ID|VPC|PUB_SUBNET|PRIV_SUBNET|IGW|RTB|SG|EC2|BUCKET`).
-- `~/.bmo_iaas_checkpoint.env` — Temporary recovery state file automatically removed once deployment completes.
+- `~/.bmo_iaac_state.db` — Persistent pipe-delimited registry storing completed deployments (`ID|VPC|PUB_SUBNET|PRIV_SUBNET|IGW|RTB|SG|EC2|BUCKET`).
+- `~/.bmo_iaac_checkpoint.env` — Temporary recovery state file automatically removed once deployment completes.
