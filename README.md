@@ -1,8 +1,5 @@
 # BMO IaC — AWS Cloud Security Provisioner
 
-<img width="1316" height="846" alt="image" src="https://github.com/user-attachments/assets/cdbbb18f-52cd-4c7e-880d-3e9640b8fdcb" />
-
-
 A modular, idempotent **Infrastructure as Code (IaC)** Bash framework built on **AWS CLI** to provision, audit, and tear down a segmented, security-hardened AWS cloud architecture.
 
 - **By:** Nour Sabri BinBreak
@@ -59,6 +56,8 @@ Each deployment generates a unique tracking ID (`BMO-XXXX`) and provisions seven
 ---
 
 ## Usage
+<img width="1216" height="646" alt="image" src="https://github.com/user-attachments/assets/dcec7c9b-a151-45bf-9c44-b3f72cf4dd7f" />
+
 
 ### 1. Interactive Menu Mode
 Launch the terminal UI to manage deployments interactively:
