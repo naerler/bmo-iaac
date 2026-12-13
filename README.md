@@ -42,6 +42,7 @@ Each deployment generates a unique tracking ID (`BMO-XXXX`) and provisions seven
 
 2. **Authenticate AWS Session:**
    ```bash
+
    aws configure
    # Verify active credentials
    aws sts get-caller-identity
